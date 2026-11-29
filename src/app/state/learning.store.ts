@@ -25,6 +25,8 @@ export class LearningStore extends EditorState implements OnDestroy {
       module.lessons.some((lesson) => lesson.id === this.selectedId()),
     )!,
   );
+  readonly bookmarks = signal<string[]>([]);
+  readonly answers = signal<Record<string, number>>({});
   readonly completed = signal<string[]>([]);
   readonly progress = computed(() =>
     Math.round((this.completed().length / this.lessons.length) * 100),
@@ -50,7 +52,7 @@ export class LearningStore extends EditorState implements OnDestroy {
   readonly editorTab = signal<'lesson' | 'exercise'>('lesson');
   readonly hintOpen = signal(false);
   readonly solutionOpen = signal(false);
-  readonly quizAnswer = signal<number | null>(null);
+  readonly quizAnswer = computed(() => this.answers()[this.selectedId()] ?? null);
   readonly mobileMenu = signal(false);
   readonly notice = signal('');
   readonly openModules = signal<string[]>([]);
@@ -65,6 +67,8 @@ export class LearningStore extends EditorState implements OnDestroy {
     super(api);
     try {
       this.completed.set(storage.restore(this.lessons.map((lesson) => lesson.id)));
+      this.bookmarks.set(storage.bookmarks);
+      this.answers.set(storage.quizAnswers);
     } catch {
       this.notice.set('Browser storage is unavailable. You can still use the course.');
     }
@@ -217,6 +221,21 @@ export class LearningStore extends EditorState implements OnDestroy {
     this.notify('Solution loaded into the editor.');
   }
 
+  toggleBookmark() {
+    const id = this.selectedId();
+    this.bookmarks.update(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]);
+    this.persist();
+  }
+
+  answerQuiz(answer: number) {
+    this.answers.update(answers => ({...answers, [this.selectedId()]: answer}));
+    this.persist();
+  }
+
+  unanswered(module: CourseModule): number {
+    return module.lessons.filter(lesson => this.answers()[lesson.id] === undefined).length;
+  }
+
   toggleComplete() {
     const id = this.selectedId();
     this.completed.update((ids) =>
@@ -269,13 +288,14 @@ export class LearningStore extends EditorState implements OnDestroy {
   private resetLessonState() {
     this.result.set(null);
     this.error.set('');
-    this.quizAnswer.set(null);
     this.hintOpen.set(false);
     this.solutionOpen.set(false);
     this.exerciseChecked.set(null);
   }
   private persist() {
     try {
+      this.storage.bookmarks = this.bookmarks();
+      this.storage.quizAnswers = this.answers();
       this.storage.persist(this.completed());
     } catch {
       this.notify('Could not save to browser storage. Download your code to keep a copy.');

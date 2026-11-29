@@ -16,7 +16,7 @@
       <button class="chapter-card" (click)="vm.openLesson(module.lessons[0].id)">
         <h2>
           <span class="chapter-number">{{ (i + 1).toString().padStart(2, '0') }}</span>
-          {{ module.title }}
+          {{ module.title }} <small>{{ vm.unanswered(module) }} unanswered quizzes</small>
         </h2>
         <p>{{ module.description }}</p>
         <div class="card-bottom">

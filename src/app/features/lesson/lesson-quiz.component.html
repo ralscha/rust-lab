@@ -3,7 +3,7 @@
   <div class="quiz-options">
     @for (option of vm.selected().quiz.options; track $index; let i = $index) {
       <button
-        (click)="vm.quizAnswer.set(i)"
+        (click)="vm.answerQuiz(i)"
         [class.chosen]="vm.quizAnswer() === i"
         [class.correct]="vm.quizAnswer() === i && i === vm.selected().quiz.answer"
       >

@@ -81,15 +81,22 @@ pub async fn serve(method: &Method, pathname: &str, root: &Path) -> Result<Respo
         "txt" => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     };
-    let data = fs::read(&canonical_file)
-        .await
-        .map_err(ApiError::internal)?;
-    let size = data.len();
-    let mut response = Response::new(if method == Method::HEAD {
-        Body::empty()
+    let (body, size) = if method == Method::HEAD {
+        let file = fs::File::open(&canonical_file)
+            .await
+            .map_err(ApiError::internal)?;
+        (
+            Body::empty(),
+            file.metadata().await.map_err(ApiError::internal)?.len(),
+        )
     } else {
-        Body::from(data)
-    });
+        let data = fs::read(&canonical_file)
+            .await
+            .map_err(ApiError::internal)?;
+        let size = data.len() as u64;
+        (Body::from(data), size)
+    };
+    let mut response = Response::new(body);
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
     headers.insert(header::CONTENT_LENGTH, HeaderValue::from(size));
